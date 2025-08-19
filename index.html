@@ -1,0 +1,151 @@
+<!-- ==========================================
+File: index.html (展望記憶アプリ / Prospective Memory)
+公開先：GitHub Pages（リポジトリA）
+※ iPhoneでホーム追加向けメタ込／ローカル保存(localStorage)
+========================================== -->
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>展望記憶（やることを先に決めて忘れない）</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="展望記憶">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0c10">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <style>
+    :root { --bg:#0b0c10; --card:#111218; --ink:#eaeaea; --muted:#a9b0b8; --accent:#4dd0e1; --danger:#ff6b6b; --ok:#2ec27e; }
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;color:var(--ink);background:linear-gradient(180deg,#0d1117,#0b0c10 40%)}
+    .wrap{max-width:860px;margin:20px auto 80px;padding:0 16px env(safe-area-inset-bottom)}
+    .card{background:var(--card);border:1px solid #22252e;border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+    h1{font-size:clamp(20px,3.2vw,28px);margin:0 0 6px}
+    p.lead{color:var(--muted);margin:0 0 12px}
+    label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}
+    input,button{font-size:16px}
+    input[type="text"],input[type="date"],input[type="time"]{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #2a2f3a;background:#0f1218;color:var(--ink);outline:none}
+    .grid{display:grid;gap:10px}
+    @media(min-width:720px){.grid-3{grid-template-columns:2fr 1fr 1fr}}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .btn{appearance:none;border:none;border-radius:12px;padding:12px 16px;font-weight:700;background:#1b2532;color:var(--ink);cursor:pointer}
+    .btn.primary{background:linear-gradient(135deg,#3fb7c4,#2ea6ba);color:#071216}
+    .btn.danger{background:#3a1b22;color:#ffccd2;border:1px solid #5a2a34}
+    .list{margin-top:14px}
+    .item{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid #232833;background:#0f1218;margin-bottom:8px}
+    .title{flex:1}
+    .when{font-size:12px;color:var(--muted)}
+    .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #2a2f3a;background:#0f1218;padding:4px 8px;border-radius:999px;font-size:12px}
+    .empty{color:#8a94a1;font-size:14px;text-align:center;padding:16px 0}
+    .hint{font-size:12px;color:#8a94a1}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>展望記憶</h1>
+      <p class="lead">「いつ・何をするか」を先に決めて、忘れない。iPhoneホームからワンタップ起動。</p>
+
+      <form id="form" class="grid grid-3" action="#" method="get">
+        <div>
+          <label>やること</label>
+          <input id="what" type="text" placeholder="例：17時に○○店で荷受け" autocapitalize="sentences" enterkeyhint="next" required />
+        </div>
+        <div>
+          <label>日付</label>
+          <input id="date" type="date" required />
+        </div>
+        <div>
+          <label>時刻</label>
+          <input id="time" type="time" required />
+        </div>
+        <div class="row" style="grid-column: 1 / -1; margin-top:6px;">
+          <button class="btn primary" type="submit">追加（Enter可）</button>
+          <button class="btn" type="button" id="showAll">全件</button>
+          <button class="btn" type="button" id="showPending">未了のみ</button>
+          <button class="btn danger" type="button" id="clearDone">完了を一括削除</button>
+        </div>
+      </form>
+
+      <div class="list" id="list"></div>
+      <div class="hint">※ 通知はしません（iOS制限）。必要ならカレンダーにも併用してください。</div>
+    </div>
+  </div>
+
+  <script>
+    const $ = s => document.querySelector(s);
+    const KEY = 'pm_tasks_v1';
+    let tasks = [];
+    let filter = 'all';
+
+    function pad2(n){return (n<10?'0':'')+n}
+    function todayISO(){ const d=new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}` }
+    function nowHM(){ const d=new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}` }
+
+    function load(){ try{ tasks = JSON.parse(localStorage.getItem(KEY)||'[]') }catch{ tasks=[] } }
+    function save(){ localStorage.setItem(KEY, JSON.stringify(tasks)) }
+
+    function addTask(what,date,time){
+      const id = Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+      tasks.push({id, what, date, time, done:false});
+      tasks.sort((a,b)=> (a.date+a.time).localeCompare(b.date+b.time));
+      save(); render();
+    }
+
+    function humanWhen(date,time){
+      const d = new Date(`${date}T${time}:00`);
+      const now = new Date();
+      const dd = Math.floor((d - new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
+      const timeStr = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      if(dd===0) return `今日 ${timeStr}`;
+      if(dd===1) return `明日 ${timeStr}`;
+      if(dd===-1) return `昨日 ${timeStr}`;
+      return `${date} ${timeStr}`;
+    }
+
+    function render(){
+      const host = $('#list'); host.innerHTML='';
+      const view = tasks.filter(t=> filter==='all' ? true : !t.done);
+      if(!view.length){ host.innerHTML = '<div class="empty">まだありません。上で追加してください。</div>'; return; }
+      for(const t of view){
+        const row = document.createElement('div'); row.className='item';
+        const checkbox = Object.assign(document.createElement('input'), {type:'checkbox'});
+        checkbox.checked = !!t.done;
+        checkbox.addEventListener('change', ()=>{ t.done = checkbox.checked; save(); render(); });
+
+        const title = document.createElement('div'); title.className='title';
+        title.innerHTML = `<div>${escapeHtml(t.what)}</div><div class="when">${humanWhen(t.date,t.time)}</div>`;
+
+        const del = Object.assign(document.createElement('button'), {className:'btn', textContent:'削除'});
+        del.addEventListener('click', ()=>{ if(confirm('削除しますか？')){ tasks = tasks.filter(x=>x.id!==t.id); save(); render(); } });
+
+        row.appendChild(checkbox); row.appendChild(title); row.appendChild(del);
+        host.appendChild(row);
+      }
+    }
+
+    function escapeHtml(s){ return (s||'').replace(/[&<>\"']/g, m=> ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;','\'':'&#39;'}[m])) }
+
+    window.addEventListener('DOMContentLoaded', ()=>{
+      // init defaults
+      $('#date').value = todayISO();
+      $('#time').value = nowHM();
+
+      load(); render();
+
+      $('#form').addEventListener('submit', e=>{ e.preventDefault();
+        const w=$('#what').value.trim(), d=$('#date').value, t=$('#time').value;
+        if(!w||!d||!t) return; addTask(w,d,t); $('#what').value=''; $('#what').focus();
+      });
+      $('#showAll').addEventListener('click', ()=>{ filter='all'; render(); });
+      $('#showPending').addEventListener('click', ()=>{ filter='pending'; render(); });
+      $('#clearDone').addEventListener('click', ()=>{
+        if(confirm('完了にした項目をすべて削除します。よろしいですか？')){
+          tasks = tasks.filter(t=> !t.done); save(); render();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
