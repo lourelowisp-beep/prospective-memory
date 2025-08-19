@@ -1,20 +1,15 @@
-<!-- ==========================================
-File: index.html (展望記憶アプリ / Prospective Memory)
-公開先：GitHub Pages（リポジトリA）
-※ iPhoneでホーム追加向けメタ込／ローカル保存(localStorage)
-========================================== -->
 <!doctype html>
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>展望記憶（やることを先に決めて忘れない）</title>
+  <title>展望記憶</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="展望記憶">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0b0c10">
-  <link rel="apple-touch-icon" href="icon-180-pm.png?v=1">>
+  <link rel="apple-touch-icon" href="icon-180.png">
   <style>
     :root { --bg:#0b0c10; --card:#111218; --ink:#eaeaea; --muted:#a9b0b8; --accent:#4dd0e1; --danger:#ff6b6b; --ok:#2ec27e; }
     html,body{height:100%}
@@ -38,19 +33,18 @@ File: index.html (展望記憶アプリ / Prospective Memory)
     .when{font-size:12px;color:var(--muted)}
     .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #2a2f3a;background:#0f1218;padding:4px 8px;border-radius:999px;font-size:12px}
     .empty{color:#8a94a1;font-size:14px;text-align:center;padding:16px 0}
-    .hint{font-size:12px;color:#8a94a1}
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="card">
       <h1>展望記憶</h1>
-      <p class="lead">「いつ・何をするか」を先に決めて、忘れない。iPhoneホームからワンタップ起動。</p>
+      <p class="lead">「いつ・何をするか」を、忘れない。</p>
 
       <form id="form" class="grid grid-3" action="#" method="get">
         <div>
           <label>やること</label>
-          <input id="what" type="text" placeholder="例：17時に○○店で荷受け" autocapitalize="sentences" enterkeyhint="next" required />
+          <input id="what" type="text" placeholder="例：水を飲む" autocapitalize="sentences" enterkeyhint="next" required />
         </div>
         <div>
           <label>日付</label>
@@ -61,7 +55,7 @@ File: index.html (展望記憶アプリ / Prospective Memory)
           <input id="time" type="time" required />
         </div>
         <div class="row" style="grid-column: 1 / -1; margin-top:6px;">
-          <button class="btn primary" type="submit">追加（Enter可）</button>
+          <button class="btn primary" type="submit">追加</button>
           <button class="btn" type="button" id="showAll">全件</button>
           <button class="btn" type="button" id="showPending">未了のみ</button>
           <button class="btn danger" type="button" id="clearDone">完了を一括削除</button>
@@ -69,7 +63,6 @@ File: index.html (展望記憶アプリ / Prospective Memory)
       </form>
 
       <div class="list" id="list"></div>
-      <div class="hint">※ 通知はしません（iOS制限）。必要ならカレンダーにも併用してください。</div>
     </div>
   </div>
 
